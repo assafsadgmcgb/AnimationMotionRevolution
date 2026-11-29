@@ -73,8 +73,24 @@ namespace
 	}
 }
 
+SKSE_EXPORT constinit SKSE::PluginDeclaration SKSEPlugin_Version({
+	.Version = REL::Version{ 2, 0, 0, 0 },
+	.Name = "AnimationMotionRevolution",
+	.Author = "alexsylex",
+	.RuntimeCompatibility = REL::Version{ 1, 5, 97, 0 },
+});
+
+SKSE_EXPORT bool SKSEPlugin_Query(const SKSE::QueryInterface* skse, SKSE::PluginInfo* info)
+{
+	*info = { SKSE::PluginInfo::kVersion, "AnimationMotionRevolution", 0x02000000 };
+	return skse && !skse->IsEditor() && skse->RuntimeVersion() == REL::Version{ 1, 5, 97, 0 };
+}
+
 SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 {
+	if (!a_skse || a_skse->RuntimeVersion() != REL::Version{ 1, 5, 97, 0 }) {
+		return false;
+	}
 	REL::Module::reset();
 
 	const auto* plugin = SKSE::PluginDeclaration::GetSingleton();
@@ -91,7 +107,8 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 	}
 	settings::Init("AnimationMotionRevolution.ini");
 	logger::set_level(settings::debug::logLevel, settings::debug::logLevel);
-	logger::info("[AMR-DIAG] diagnostic build 2026-09-02-segments; runtime {}", REL::Module::get().version().string());
+	logger::info("[AMR-DIAG] NPC Attack Tracking compatibility build: paired translation samples; runtime {}",
+		REL::Module::get().version().string());
 
 	hooks::Install();
 

@@ -803,12 +803,12 @@ namespace hooks
 
 		void ApplyTranslationModifiers(
 			AnimMotionData& a_motionData,
+			AnimMotionData::TranslationRuntimeState& state,
 			float a_motionTime,
 			RE::Character* a_character,
 			RE::NiPoint3& a_translation,
 			std::string_view a_clipName)
 		{
-			auto& state = a_motionData.translationRuntime;
 			const bool hasVerticalMotion = HasVerticalMotion(a_motionData.translationList);
 			const bool resetRuntime = !state.initialized ||
 									  a_motionTime + kMotionTimeEpsilon < state.previousMotionTime;
@@ -978,6 +978,7 @@ namespace hooks
 			a_translation = output;
 		}
 
+		template <bool EndOfInterval>
 		void ProcessTranslationDataHook(
 			RE::MotionDataContainer* a_container,
 			float a_motionTime,
@@ -994,12 +995,18 @@ namespace hooks
 
 			if (motionData &&
 				SampleTranslation(motionData->translationList, a_motionTime, a_translation)) {
-				ApplyTranslationModifiers(
-					*motionData,
-					a_motionTime,
-					a_character,
-					a_translation,
-					a_clipName->c_str());
+				auto& state = motionData->translationRuntime;
+				// The engine subtracts samples at t - step and t. Consecutive
+				// intervals may overlap. Keep the committed cursor at t - step
+				// so the next interval does not look like a clip rewind.
+				if constexpr (EndOfInterval) {
+					auto preview = state;
+					ApplyTranslationModifiers(*motionData, preview, a_motionTime,
+						a_character, a_translation, a_clipName->c_str());
+				} else {
+					ApplyTranslationModifiers(*motionData, state, a_motionTime,
+						a_character, a_translation, a_clipName->c_str());
+				}
 				return;
 			}
 
@@ -1139,10 +1146,10 @@ namespace hooks
 
 			utils::WriteCallTrampoline<5>(
 				translation1,
-				Hook{ reinterpret_cast<void*>(ProcessTranslationDataHook) });
+				Hook{ reinterpret_cast<void*>(ProcessTranslationDataHook<false>) });
 			utils::WriteCallTrampoline<5>(
 				translation2,
-				Hook{ reinterpret_cast<void*>(ProcessTranslationDataHook) });
+				Hook{ reinterpret_cast<void*>(ProcessTranslationDataHook<true>) });
 			utils::WriteCallTrampoline<5>(
 				rotation1,
 				Hook{ reinterpret_cast<void*>(ProcessRotationDataHook) });
